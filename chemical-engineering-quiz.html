@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ChemQuiz — Diploma Chemical Engineering</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0f1e;
+    --surface: #111827;
+    --card: #1a2236;
+    --accent: #00e5ff;
+    --accent2: #ff6b35;
+    --accent3: #7fff6e;
+    --text: #e8f0fe;
+    --muted: #8899bb;
+    --correct: #7fff6e;
+    --wrong: #ff4d6d;
+    --border: rgba(0,229,255,0.15);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Syne', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .glow-orb {
+    position: fixed;
+    width: 400px; height: 400px;
+    border-radius: 50%;
+    filter: blur(120px);
+    pointer-events: none;
+    z-index: 0;
+  }
+  .orb1 { background: rgba(0,229,255,0.08); top: -100px; left: -100px; }
+  .orb2 { background: rgba(255,107,53,0.08); bottom: -100px; right: -100px; }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 20px;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  /* ===== SCREENS ===== */
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  /* ===== HOME SCREEN ===== */
+  .home-header {
+    text-align: center;
+    margin-bottom: 40px;
+  }
+
+  .logo-badge {
+    display: inline-block;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    padding: 6px 14px;
+    margin-bottom: 24px;
+    text-transform: uppercase;
+  }
+
+  .home-title {
+    font-size: clamp(2.5rem, 7vw, 4.5rem);
+    font-weight: 800;
+    line-height: 1;
+    margin-bottom: 16px;
+  }
+
+  .home-title span {
+    display: block;
+    color: var(--accent);
+    -webkit-text-stroke: 1px var(--accent);
+  }
+
+  .home-title .outline {
+    color: transparent;
+    -webkit-text-stroke: 2px var(--text);
+  }
+
+  .home-subtitle {
+    color: var(--muted);
+    font-size: 1rem;
+    font-family: 'Space Mono', monospace;
+    margin-bottom: 40px;
+  }
+
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 40px;
+  }
+
+  .stat-box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    padding: 20px;
+    text-align: center;
+  }
+
+  .stat-num {
+    font-size: 2rem;
+    font-weight: 800;
+    color: var(--accent);
+    font-family: 'Space Mono', monospace;
+  }
+
+  .stat-label {
+    font-size: 0.7rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-top: 4px;
+  }
+
+  .topic-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    margin-bottom: 32px;
+  }
+
+  .topic-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    padding: 20px;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .topic-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(0,229,255,0.05), transparent);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .topic-card:hover::before { opacity: 1; }
+  .topic-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+
+  .topic-card.selected {
+    border-color: var(--accent);
+    background: rgba(0,229,255,0.08);
+  }
+
+  .topic-icon { font-size: 1.8rem; margin-bottom: 8px; }
+  .topic-name { font-weight: 700; font-size: 0.95rem; }
+  .topic-count { font-family: 'Space Mono', monospace; font-size: 0.75rem; color: var(--muted); margin-top: 4px; }
+
+  .topic-card.selected .topic-check {
+    position: absolute;
+    top: 10px; right: 10px;
+    width: 20px; height: 20px;
+    background: var(--accent);
+    color: #000;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .btn-primary {
+    width: 100%;
+    background: var(--accent);
+    color: #000;
+    border: none;
+    padding: 18px;
+    font-family: 'Syne', sans-serif;
+    font-size: 1rem;
+    font-weight: 800;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .btn-primary:hover {
+    background: #fff;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 30px rgba(0,229,255,0.3);
+  }
+
+  .btn-primary:disabled {
+    background: var(--muted);
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  /* ===== QUIZ SCREEN ===== */
+  .quiz-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .quiz-topic-badge {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--accent);
+    text-transform: uppercase;
+  }
+
+  .timer-box {
+    font-family: 'Space Mono', monospace;
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--accent2);
+    background: rgba(255,107,53,0.1);
+    border: 1px solid rgba(255,107,53,0.3);
+    padding: 8px 16px;
+  }
+
+  .timer-box.urgent { color: var(--wrong); border-color: var(--wrong); animation: pulse 0.5s infinite; }
+
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+
+  .progress-bar-wrap {
+    background: var(--surface);
+    height: 4px;
+    margin-bottom: 32px;
+    position: relative;
+  }
+
+  .progress-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    transition: width 0.3s ease;
+  }
+
+  .question-counter {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+
+  .question-text {
+    font-size: clamp(1rem, 3vw, 1.25rem);
+    font-weight: 700;
+    line-height: 1.5;
+    margin-bottom: 28px;
+    color: var(--text);
+  }
+
+  .options-grid {
+    display: grid;
+    gap: 10px;
+    margin-bottom: 24px;
+  }
+
+  .option-btn {
+    background: var(--card);
+    border: 1px solid var(--border);
+    padding: 16px 20px;
+    text-align: left;
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    font-size: 0.95rem;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .option-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--accent);
+    font-weight: 700;
+    min-width: 20px;
+  }
+
+  .option-btn:hover:not(:disabled) {
+    border-color: var(--accent);
+    background: rgba(0,229,255,0.05);
+    transform: translateX(4px);
+  }
+
+  .option-btn.correct {
+    border-color: var(--correct);
+    background: rgba(127,255,110,0.1);
+    color: var(--correct);
+  }
+
+  .option-btn.correct .option-label { color: var(--correct); }
+
+  .option-btn.wrong {
+    border-color: var(--wrong);
+    background: rgba(255,77,109,0.1);
+    color: var(--wrong);
+  }
+
+  .option-btn.wrong .option-label { color: var(--wrong); }
+
+  .option-btn:disabled { cursor: default; }
+
+  .explanation-box {
+    background: rgba(0,229,255,0.05);
+    border-left: 3px solid var(--accent);
+    padding: 14px 16px;
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-bottom: 20px;
+    font-family: 'Space Mono', monospace;
+    line-height: 1.6;
+    display: none;
+  }
+
+  .explanation-box.show { display: block; }
+
+  .btn-next {
+    width: 100%;
+    background: transparent;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    padding: 14px;
+    font-family: 'Syne', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: none;
+  }
+
+  .btn-next.show { display: block; }
+  .btn-next:hover { background: var(--accent); color: #000; }
+
+  /* ===== RESULT SCREEN ===== */
+  .result-wrap { text-align: center; }
+
+  .result-score-ring {
+    width: 160px; height: 160px;
+    border-radius: 50%;
+    border: 3px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 32px;
+    position: relative;
+    background: var(--card);
+  }
+
+  .result-score-ring::before {
+    content: '';
+    position: absolute;
+    inset: -3px;
+    border-radius: 50%;
+    background: conic-gradient(var(--accent) var(--pct, 0%), transparent 0%);
+    z-index: -1;
+    transition: all 1s ease;
+  }
+
+  .result-pct {
+    font-size: 2.5rem;
+    font-weight: 800;
+    font-family: 'Space Mono', monospace;
+    color: var(--accent);
+  }
+
+  .result-label {
+    font-size: 0.7rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  .result-title {
+    font-size: 2rem;
+    font-weight: 800;
+    margin-bottom: 8px;
+  }
+
+  .result-msg {
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.85rem;
+    margin-bottom: 32px;
+  }
+
+  .result-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 32px;
+  }
+
+  .result-stat {
+    background: var(--card);
+    border: 1px solid var(--border);
+    padding: 16px;
+  }
+
+  .result-stat-num {
+    font-family: 'Space Mono', monospace;
+    font-size: 1.5rem;
+    font-weight: 700;
+  }
+
+  .result-stat-num.g { color: var(--correct); }
+  .result-stat-num.r { color: var(--wrong); }
+  .result-stat-num.b { color: var(--accent); }
+
+  .result-stat-label {
+    font-size: 0.7rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-top: 4px;
+  }
+
+  .share-section {
+    background: var(--card);
+    border: 1px solid var(--border);
+    padding: 20px;
+    margin-bottom: 20px;
+    text-align: left;
+  }
+
+  .share-title {
+    font-size: 0.75rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    font-family: 'Space Mono', monospace;
+    margin-bottom: 12px;
+  }
+
+  .share-text {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.8rem;
+    color: var(--text);
+    line-height: 1.6;
+    background: var(--bg);
+    padding: 12px;
+    border: 1px solid var(--border);
+    margin-bottom: 12px;
+  }
+
+  .btn-copy {
+    background: var(--accent2);
+    color: #fff;
+    border: none;
+    padding: 10px 20px;
+    font-family: 'Syne', sans-serif;
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    transition: all 0.2s;
+  }
+
+  .btn-copy:hover { opacity: 0.85; }
+
+  .btn-retry {
+    width: 100%;
+    background: transparent;
+    border: 1px solid var(--muted);
+    color: var(--muted);
+    padding: 14px;
+    font-family: 'Syne', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-top: 10px;
+  }
+
+  .btn-retry:hover { border-color: var(--text); color: var(--text); }
+
+  @media (max-width: 480px) {
+    .topic-grid { grid-template-columns: 1fr; }
+    .stats-row { grid-template-columns: repeat(3,1fr); }
+    .result-stats { grid-template-columns: repeat(3,1fr); }
+  }
+
+  .fade-in { animation: fadeIn 0.3s ease; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+</style>
+</head>
+<body>
+
+<div class="glow-orb orb1"></div>
+<div class="glow-orb orb2"></div>
+
+<div class="container">
+
+  <!-- HOME SCREEN -->
+  <div class="screen active" id="homeScreen">
+    <div class="home-header">
+      <div class="logo-badge">⚗️ ChemQuiz Pro</div>
+      <h1 class="home-title">
+        <span>Chemical</span>
+        <span class="outline">Engineering</span>
+      </h1>
+      <p class="home-subtitle">// Diploma Level · Test Your Knowledge</p>
+    </div>
+
+    <div class="stats-row">
+      <div class="stat-box">
+        <div class="stat-num">50</div>
+        <div class="stat-label">Questions</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num">4</div>
+        <div class="stat-label">Topics</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num">30s</div>
+        <div class="stat-label">Per Q</div>
+      </div>
+    </div>
+
+    <p style="font-size:0.8rem;color:var(--muted);margin-bottom:16px;font-family:'Space Mono',monospace;">SELECT TOPICS TO PRACTICE:</p>
+
+    <div class="topic-grid" id="topicGrid">
+      <div class="topic-card selected" data-topic="fluid" onclick="toggleTopic(this)">
+        <div class="topic-check">✓</div>
+        <div class="topic-icon">💧</div>
+        <div class="topic-name">Fluid Mechanics</div>
+        <div class="topic-count">12 questions</div>
+      </div>
+      <div class="topic-card selected" data-topic="heat" onclick="toggleTopic(this)">
+        <div class="topic-check">✓</div>
+        <div class="topic-icon">🔥</div>
+        <div class="topic-name">Heat Transfer</div>
+        <div class="topic-count">13 questions</div>
+      </div>
+      <div class="topic-card selected" data-topic="reactions" onclick="toggleTopic(this)">
+        <div class="topic-check">✓</div>
+        <div class="topic-icon">⚗️</div>
+        <div class="topic-name">Chemical Reactions</div>
+        <div class="topic-count">13 questions</div>
+      </div>
+      <div class="topic-card selected" data-topic="thermo" onclick="toggleTopic(this)">
+        <div class="topic-check">✓</div>
+        <div class="topic-icon">♨️</div>
+        <div class="topic-name">Thermodynamics</div>
+        <div class="topic-count">12 questions</div>
+      </div>
+    </div>
+
+    <button class="btn-primary" id="startBtn" onclick="startQuiz()">START QUIZ →</button>
+  </div>
+
+  <!-- QUIZ SCREEN -->
+  <div class="screen" id="quizScreen">
+    <div class="quiz-header">
+      <div class="quiz-topic-badge" id="currentTopicBadge">Fluid Mechanics</div>
+      <div class="timer-box" id="timerBox">⏱ 30s</div>
+    </div>
+
+    <div class="progress-bar-wrap">
+      <div class="progress-bar-fill" id="progressBar" style="width:0%"></div>
+    </div>
+
+    <div class="question-counter" id="questionCounter">Q 1 / 50</div>
+    <div class="question-text" id="questionText"></div>
+
+    <div class="options-grid" id="optionsGrid"></div>
+
+    <div class="explanation-box" id="explanationBox"></div>
+    <button class="btn-next" id="nextBtn" onclick="nextQuestion()">NEXT QUESTION →</button>
+  </div>
+
+  <!-- RESULT SCREEN -->
+  <div class="screen" id="resultScreen">
+    <div class="result-wrap">
+      <div class="result-score-ring" id="scoreRing">
+        <div class="result-pct" id="resultPct">0%</div>
+        <div class="result-label">Score</div>
+      </div>
+      <h2 class="result-title" id="resultTitle">Well Done!</h2>
+      <p class="result-msg" id="resultMsg"></p>
+
+      <div class="result-stats">
+        <div class="result-stat">
+          <div class="result-stat-num g" id="resCorrect">0</div>
+          <div class="result-stat-label">Correct</div>
+        </div>
+        <div class="result-stat">
+          <div class="result-stat-num r" id="resWrong">0</div>
+          <div class="result-stat-label">Wrong</div>
+        </div>
+        <div class="result-stat">
+          <div class="result-stat-num b" id="resSkipped">0</div>
+          <div class="result-stat-label">Skipped</div>
+        </div>
+      </div>
+
+      <div class="share-section">
+        <div class="share-title">📲 Share on Instagram / WhatsApp</div>
+        <div class="share-text" id="shareText"></div>
+        <button class="btn-copy" onclick="copyShare()">📋 COPY & SHARE</button>
+      </div>
+
+      <button class="btn-primary" onclick="restartQuiz()">TRY AGAIN →</button>
+      <button class="btn-retry" onclick="goHome()">← CHANGE TOPICS</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const ALL_QUESTIONS = {
+  fluid: [
+    { q: "Reynolds number less than 2000 indicates which type of flow?", opts: ["Turbulent flow", "Laminar flow", "Transitional flow", "Critical flow"], ans: 1, exp: "Re < 2000 = Laminar flow. Fluid flows in smooth parallel layers." },
+    { q: "Which equation relates pressure, velocity and elevation in fluid flow?", opts: ["Fourier's equation", "Fick's law", "Bernoulli's equation", "Newton's law"], ans: 2, exp: "Bernoulli's equation: P + ½ρv² + ρgh = constant" },
+    { q: "What is the SI unit of dynamic viscosity?", opts: ["Pa·s", "m²/s", "N/m²", "kg/m³"], ans: 0, exp: "Dynamic viscosity unit is Pascal-second (Pa·s) or N·s/m²" },
+    { q: "Venturi meter is used to measure:", opts: ["Pressure", "Temperature", "Flow rate", "Viscosity"], ans: 2, exp: "Venturi meter measures volumetric flow rate using pressure difference." },
+    { q: "Which pump is used for high viscosity fluids?", opts: ["Centrifugal pump", "Gear pump", "Jet pump", "Axial pump"], ans: 1, exp: "Gear pumps (positive displacement) handle high viscosity fluids well." },
+    { q: "Hydraulic radius is defined as:", opts: ["Area/Perimeter", "Perimeter/Area", "Volume/Area", "Area²/Perimeter"], ans: 0, exp: "Hydraulic radius = Cross-sectional area / Wetted perimeter" },
+    { q: "Cavitation in pumps occurs due to:", opts: ["High pressure", "Low pressure at inlet", "High temperature", "High flow rate"], ans: 1, exp: "Cavitation occurs when local pressure drops below vapor pressure of liquid." },
+    { q: "Darcy-Weisbach equation gives:", opts: ["Viscosity", "Head loss due to friction", "Flow velocity", "Reynolds number"], ans: 1, exp: "Darcy-Weisbach: hf = f(L/D)(v²/2g) — friction head loss in pipes." },
+    { q: "Which instrument measures static pressure of a fluid?", opts: ["Manometer", "Pitot tube", "Rotameter", "Orifice meter"], ans: 0, exp: "Manometer measures static (gauge) pressure in a fluid system." },
+    { q: "Specific gravity of water at 4°C is:", opts: ["0.8", "0.9", "1.0", "1.2"], ans: 2, exp: "Specific gravity = density of substance / density of water = 1.0 for water." },
+    { q: "NPSH stands for:", opts: ["Net Pressure Suction Head", "Net Positive Suction Head", "Normal Pressure Static Head", "Net Pump Speed Head"], ans: 1, exp: "NPSH = Net Positive Suction Head — critical for preventing cavitation." },
+    { q: "For turbulent flow in pipes, friction factor is given by:", opts: ["Hagen-Poiseuille equation", "Moody chart / Colebrook equation", "Bernoulli equation", "Navier-Stokes"], ans: 1, exp: "Moody chart and Colebrook equation give friction factor for turbulent flow." },
+  ],
+  heat: [
+    { q: "Fourier's law relates to which mode of heat transfer?", opts: ["Convection", "Radiation", "Conduction", "All modes"], ans: 2, exp: "Fourier's law: Q = -kA(dT/dx) applies to conduction heat transfer." },
+    { q: "Stefan-Boltzmann law is associated with:", opts: ["Conduction", "Convection", "Radiation", "Evaporation"], ans: 2, exp: "Stefan-Boltzmann law: Q = εσAT⁴ applies to radiation heat transfer." },
+    { q: "Overall heat transfer coefficient U is used in:", opts: ["Fourier's law", "Heat exchanger design", "Radiation problems", "Insulation design"], ans: 1, exp: "U is used in: Q = UAΔTlm for heat exchanger calculations." },
+    { q: "LMTD stands for:", opts: ["Linear Mean Temperature Difference", "Log Mean Temperature Difference", "Low Mean Thermal Difference", "Latent Mean Temperature Drop"], ans: 1, exp: "LMTD = Log Mean Temperature Difference, used in heat exchanger design." },
+    { q: "Which has highest thermal conductivity?", opts: ["Wood", "Glass", "Copper", "Air"], ans: 2, exp: "Copper has one of the highest thermal conductivities (~386 W/m·K)." },
+    { q: "Nusselt number is the ratio of:", opts: ["Convective to conductive heat transfer", "Momentum to thermal diffusivity", "Inertia to viscous forces", "Buoyancy to viscous forces"], ans: 0, exp: "Nu = hL/k = convective / conductive heat transfer rate." },
+    { q: "A shell and tube heat exchanger — fluid on shell side is:", opts: ["Always hotter", "The one to be cooled", "Whichever as per design", "Always colder"], ans: 2, exp: "Either hot or cold fluid can be on shell side — depends on design requirements." },
+    { q: "Thermal resistance in series — total resistance is:", opts: ["Product of all", "Minimum of all", "Sum of all", "Average of all"], ans: 2, exp: "Like electrical resistance, thermal resistances in series add up: R_total = R₁+R₂+R₃" },
+    { q: "Prandtl number (Pr) is the ratio of:", opts: ["Momentum to thermal diffusivity", "Thermal to mass diffusivity", "Inertia to gravity", "Pressure to velocity"], ans: 0, exp: "Pr = ν/α = momentum diffusivity / thermal diffusivity." },
+    { q: "Fins are used to:", opts: ["Reduce heat transfer", "Increase surface area for heat transfer", "Insulate a surface", "Measure temperature"], ans: 1, exp: "Fins extend surface area to enhance convective heat transfer." },
+    { q: "Boiling heat transfer with agitation of fluid is called:", opts: ["Film boiling", "Pool boiling", "Nucleate boiling", "Forced convection boiling"], ans: 2, exp: "Nucleate boiling produces bubbles at heated surface — high heat transfer rate." },
+    { q: "Which law states: emissive power ∝ T⁴?", opts: ["Fourier's law", "Newton's cooling law", "Stefan-Boltzmann law", "Fick's law"], ans: 2, exp: "Stefan-Boltzmann: E = εσT⁴ where T is absolute temperature." },
+    { q: "Counter-current flow in heat exchanger gives:", opts: ["Same efficiency as parallel", "Lower LMTD than parallel", "Higher LMTD than parallel flow", "No heat transfer"], ans: 2, exp: "Counter-current flow gives higher LMTD = better heat transfer efficiency." },
+  ],
+  reactions: [
+    { q: "Activation energy is the:", opts: ["Energy released in reaction", "Minimum energy needed to start reaction", "Total energy of products", "Bond energy of reactants"], ans: 1, exp: "Activation energy (Ea) = minimum energy required to initiate a chemical reaction." },
+    { q: "Arrhenius equation relates rate constant to:", opts: ["Pressure", "Concentration", "Temperature", "Volume"], ans: 2, exp: "Arrhenius: k = Ae^(-Ea/RT) — rate constant depends on temperature." },
+    { q: "A CSTR operates in which mode?", opts: ["Batch", "Plug flow", "Continuous stirred tank", "Semi-batch"], ans: 2, exp: "CSTR = Continuous Stirred Tank Reactor — operates at uniform concentration." },
+    { q: "For a first order reaction, half-life is:", opts: ["Proportional to initial concentration", "Independent of initial concentration", "Inversely proportional to concentration", "Zero"], ans: 1, exp: "First order: t½ = ln2/k — independent of initial concentration." },
+    { q: "Selectivity in a reactor refers to:", opts: ["Conversion of reactant", "Fraction of desired product formed", "Rate of reaction", "Temperature of reaction"], ans: 1, exp: "Selectivity = moles of desired product / moles of undesired product formed." },
+    { q: "Le Chatelier's principle states that:", opts: ["Rate increases with temperature", "System shifts to oppose any change applied", "Equilibrium is always to the right", "Catalysts shift equilibrium"], ans: 1, exp: "Le Chatelier: equilibrium shifts to minimize the effect of any applied stress." },
+    { q: "Which reactor has plug flow with no mixing?", opts: ["CSTR", "Batch reactor", "PFR (Plug Flow Reactor)", "Fluidized bed"], ans: 2, exp: "PFR = Plug Flow Reactor — no axial mixing, fluid flows like a plug." },
+    { q: "A catalyst increases reaction rate by:", opts: ["Increasing temperature", "Decreasing activation energy", "Increasing concentration", "Changing equilibrium"], ans: 1, exp: "Catalyst provides alternate pathway with lower activation energy. Does not shift equilibrium." },
+    { q: "Order of reaction is determined by:", opts: ["Stoichiometry only", "Experiment", "Molecular weight", "Activation energy"], ans: 1, exp: "Reaction order is determined experimentally, not from stoichiometry alone." },
+    { q: "Damköhler number compares:", opts: ["Reaction rate to diffusion rate", "Pressure to temperature", "Inertia to viscosity", "Heat to mass transfer"], ans: 0, exp: "Da = reaction rate / convective transport rate — used in reactor design." },
+    { q: "Exothermic reactions release:", opts: ["Light only", "Heat energy", "Cold", "Pressure"], ans: 1, exp: "Exothermic reactions release heat — ΔH is negative." },
+    { q: "In a batch reactor, concentration changes with:", opts: ["Position", "Time", "Pressure only", "Flow rate"], ans: 1, exp: "Batch reactor: concentration varies with time, not position." },
+    { q: "Equilibrium constant Kc depends on:", opts: ["Pressure", "Catalyst", "Temperature only", "Concentration"], ans: 2, exp: "Kc depends only on temperature — not on concentration, pressure, or catalyst." },
+  ],
+  thermo: [
+    { q: "First law of thermodynamics is based on conservation of:", opts: ["Mass", "Momentum", "Energy", "Entropy"], ans: 2, exp: "First law: Energy cannot be created or destroyed — ΔU = Q - W." },
+    { q: "Entropy is associated with which law?", opts: ["Zeroth law", "First law", "Second law", "Third law"], ans: 2, exp: "Second law introduces entropy — entropy of universe always increases." },
+    { q: "An ideal gas follows which equation?", opts: ["Van der Waals", "PV = nRT", "Clausius-Clapeyron", "Antoine equation"], ans: 1, exp: "Ideal gas law: PV = nRT where R = 8.314 J/mol·K." },
+    { q: "Enthalpy H is defined as:", opts: ["H = U - PV", "H = U + PV", "H = Q/T", "H = G + TS"], ans: 1, exp: "Enthalpy H = U + PV where U = internal energy, P = pressure, V = volume." },
+    { q: "Gibbs free energy G = 0 at:", opts: ["Standard conditions", "Equilibrium", "STP", "Absolute zero"], ans: 1, exp: "At equilibrium, ΔG = 0. Reaction proceeds spontaneously when ΔG < 0." },
+    { q: "A Carnot cycle operates between:", opts: ["Two pressures", "Two temperatures", "Two volumes", "Two enthalpies"], ans: 1, exp: "Carnot cycle operates between two thermal reservoirs at different temperatures." },
+    { q: "For a spontaneous process at constant T and P:", opts: ["ΔG > 0", "ΔG = 0", "ΔG < 0", "ΔG = ΔH"], ans: 2, exp: "Spontaneous process: ΔG < 0 at constant temperature and pressure." },
+    { q: "Raoult's law applies to:", opts: ["Ideal solutions", "Non-ideal solutions", "Gases only", "Solids only"], ans: 0, exp: "Raoult's law: Pi = xi·Pi* — applies to ideal solutions." },
+    { q: "Heat capacity at constant pressure (Cp) vs constant volume (Cv):", opts: ["Cp = Cv", "Cp < Cv", "Cp > Cv", "No relation"], ans: 2, exp: "Cp > Cv always. For ideal gas: Cp - Cv = R." },
+    { q: "Fugacity is a measure of:", opts: ["Real gas tendency to escape a phase", "Viscosity", "Surface tension", "Thermal conductivity"], ans: 0, exp: "Fugacity = corrected pressure representing real gas tendency to escape from a mixture." },
+    { q: "Triple point is where:", opts: ["Two phases coexist", "All three phases coexist", "Only liquid exists", "Only gas exists"], ans: 1, exp: "Triple point: solid, liquid, and gas phases coexist in equilibrium." },
+    { q: "Clausius-Clapeyron equation relates:", opts: ["Pressure and temperature during phase change", "Volume and entropy", "Enthalpy and Gibbs energy", "Viscosity and temperature"], ans: 0, exp: "Clausius-Clapeyron: dP/dT = ΔH_vap / (TΔV) for liquid-vapor equilibrium." },
+  ]
+};
+
+let currentQuestions = [];
+let currentIndex = 0;
+let score = 0;
+let wrong = 0;
+let skipped = 0;
+let timerInterval = null;
+let timeLeft = 30;
+let answered = false;
+
+function toggleTopic(card) {
+  card.classList.toggle('selected');
+  const check = card.querySelector('.topic-check');
+  if (card.classList.contains('selected')) {
+    if (!check) {
+      const div = document.createElement('div');
+      div.className = 'topic-check';
+      div.textContent = '✓';
+      card.appendChild(div);
+    }
+  } else {
+    if (check) check.remove();
+  }
+}
+
+function startQuiz() {
+  const selectedCards = document.querySelectorAll('.topic-card.selected');
+  if (selectedCards.length === 0) { alert('Please select at least one topic!'); return; }
+
+  currentQuestions = [];
+  selectedCards.forEach(card => {
+    const topic = card.dataset.topic;
+    if (ALL_QUESTIONS[topic]) {
+      currentQuestions.push(...ALL_QUESTIONS[topic].map(q => ({ ...q, topic: card.querySelector('.topic-name').textContent })));
+    }
+  });
+
+  // Shuffle
+  currentQuestions = currentQuestions.sort(() => Math.random() - 0.5);
+
+  currentIndex = 0; score = 0; wrong = 0; skipped = 0;
+  showScreen('quizScreen');
+  loadQuestion();
+}
+
+function loadQuestion() {
+  if (currentIndex >= currentQuestions.length) { showResult(); return; }
+
+  answered = false;
+  const q = currentQuestions[currentIndex];
+  const total = currentQuestions.length;
+
+  document.getElementById('currentTopicBadge').textContent = '⚗ ' + q.topic;
+  document.getElementById('questionCounter').textContent = `Q ${currentIndex + 1} / ${total}`;
+  document.getElementById('questionText').textContent = q.q;
+  document.getElementById('progressBar').style.width = `${(currentIndex / total) * 100}%`;
+
+  const grid = document.getElementById('optionsGrid');
+  grid.innerHTML = '';
+  const labels = ['A', 'B', 'C', 'D'];
+  q.opts.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'option-btn fade-in';
+    btn.innerHTML = `<span class="option-label">${labels[i]}</span>${opt}`;
+    btn.onclick = () => selectAnswer(i);
+    grid.appendChild(btn);
+  });
+
+  document.getElementById('explanationBox').className = 'explanation-box';
+  document.getElementById('nextBtn').className = 'btn-next';
+
+  startTimer();
+}
+
+function startTimer() {
+  clearInterval(timerInterval);
+  timeLeft = 30;
+  updateTimer();
+  timerInterval = setInterval(() => {
+    timeLeft--;
+    updateTimer();
+    if (timeLeft <= 0) {
+      clearInterval(timerInterval);
+      if (!answered) { skipped++; autoSkip(); }
+    }
+  }, 1000);
+}
+
+function updateTimer() {
+  const box = document.getElementById('timerBox');
+  box.textContent = `⏱ ${timeLeft}s`;
+  box.className = timeLeft <= 10 ? 'timer-box urgent' : 'timer-box';
+}
+
+function autoSkip() {
+  answered = true;
+  const q = currentQuestions[currentIndex];
+  const btns = document.querySelectorAll('.option-btn');
+  btns.forEach(b => b.disabled = true);
+  btns[q.ans].classList.add('correct');
+  document.getElementById('explanationBox').textContent = '⏰ Time up! ' + q.exp;
+  document.getElementById('explanationBox').className = 'explanation-box show';
+  document.getElementById('nextBtn').className = 'btn-next show';
+}
+
+function selectAnswer(idx) {
+  if (answered) return;
+  answered = true;
+  clearInterval(timerInterval);
+
+  const q = currentQuestions[currentIndex];
+  const btns = document.querySelectorAll('.option-btn');
+  btns.forEach(b => b.disabled = true);
+
+  if (idx === q.ans) {
+    btns[idx].classList.add('correct');
+    score++;
+  } else {
+    btns[idx].classList.add('wrong');
+    btns[q.ans].classList.add('correct');
+    wrong++;
+  }
+
+  document.getElementById('explanationBox').textContent = '💡 ' + q.exp;
+  document.getElementById('explanationBox').className = 'explanation-box show';
+  document.getElementById('nextBtn').className = 'btn-next show';
+}
+
+function nextQuestion() {
+  currentIndex++;
+  loadQuestion();
+}
+
+function showResult() {
+  showScreen('resultScreen');
+  const total = currentQuestions.length;
+  const pct = Math.round((score / total) * 100);
+
+  document.getElementById('resultPct').textContent = pct + '%';
+  document.getElementById('resCorrect').textContent = score;
+  document.getElementById('resWrong').textContent = wrong;
+  document.getElementById('resSkipped').textContent = skipped;
+
+  let title, msg;
+  if (pct >= 80) { title = '🏆 Excellent!'; msg = 'You are ready for your exams!'; }
+  else if (pct >= 60) { title = '👍 Good Job!'; msg = 'Keep practicing to score higher!'; }
+  else if (pct >= 40) { title = '📚 Keep Learning!'; msg = 'Review the topics and try again!'; }
+  else { title = '💪 Don\'t Give Up!'; msg = 'Study more and come back stronger!'; }
+
+  document.getElementById('resultTitle').textContent = title;
+  document.getElementById('resultMsg').textContent = msg;
+
+  // Animate ring
+  const ring = document.getElementById('scoreRing');
+  ring.style.setProperty('--pct', pct + '%');
+
+  // Share text
+  const stars = pct >= 80 ? '⭐⭐⭐' : pct >= 60 ? '⭐⭐' : '⭐';
+  document.getElementById('shareText').textContent =
+    `${stars} Chemical Engineering Quiz Result ${stars}\n\nScore: ${pct}% (${score}/${total})\nCorrect: ${score} | Wrong: ${wrong}\n\nTest yourself at: chemquiz.netlify.app\n#ChemicalEngineering #DiplomaEngineering #Quiz`;
+}
+
+function copyShare() {
+  const text = document.getElementById('shareText').textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.querySelector('.btn-copy');
+    btn.textContent = '✅ COPIED!';
+    setTimeout(() => btn.textContent = '📋 COPY & SHARE', 2000);
+  });
+}
+
+function restartQuiz() {
+  currentIndex = 0; score = 0; wrong = 0; skipped = 0;
+  currentQuestions = currentQuestions.sort(() => Math.random() - 0.5);
+  showScreen('quizScreen');
+  loadQuestion();
+}
+
+function goHome() {
+  clearInterval(timerInterval);
+  showScreen('homeScreen');
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+</script>
+</body>
+</html>
